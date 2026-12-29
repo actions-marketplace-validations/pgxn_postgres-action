@@ -9,22 +9,25 @@ inputs:
   version:
     description: Major Postgres version to install
     required: true
-    default: 19
+    default: "19"
   port:
     description: The Postgres server port for Postgres
-    default: 55432
+    default: "55432"
     required: false
   packages:
     description: List of additional packages to install
     required: false
   start:
     description: Whether or not to start Postgres after installing
-    default: true
+    default: "true"
   encoding:
     description: The encoding to use for databases in the cluster
     required: false
   locale:
     description: The locale to use for databases in the cluster
+    required: false
+  config:
+    description: Server configuration to apply to postgresql.conf
     required: false
 
 runs:
@@ -34,17 +37,28 @@ runs:
       shell: bash
       run: |
         set -e
+        # pg_ctl needs PGUSER prior to 9.1, else it uses current user.
+        export PGDATA="$RUNNER_TEMP/pgdata${{ inputs.version }}" PGUSER=postgres
         case "$RUNNER_OS" in
         Linux)
           sudo apt-get update
+          sudo apt-get -y purge postgresql-client-common
           sudo apt-get install -y postgresql-common ca-certificates build-essential pgxnclient ${{ inputs.packages }}
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -v ${{ inputs.version }} -i -p
           sudo sed -i 's/#create_main_cluster = true/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -i -v ${{ inputs.version }}
+          PG_BIN=/usr/lib/postgresql/${{ inputs.version }}/bin
           if [ "${{ inputs.start }}" == 'true' ]; then
-            sudo pg_createcluster --start ${{ inputs.version }} test -p ${{ inputs.port }} ${{ inputs.locale && format('--locale {0}', inputs.locale) }} ${{ inputs.encoding && format('--encoding {0}', inputs.encoding) }} -- -A trust
+            # For some reason, the `--user` option causes `pg_createcluster`
+            # to freeze after `initdb`. So we have to do it manually.
+            sudo chown -R "$(whoami)" /var/run/postgresql
+            "$PG_BIN/initdb" -U postgres -A trust ${{ inputs.locale && format('--locale {0}', inputs.locale) }} ${{ inputs.encoding && format('--encoding {0}', inputs.encoding) }}
+            printf '\n%s\nport = ${{ inputs.port }}\n' "${{ inputs.config }}" >> "$PGDATA/postgresql.conf"
+            "$PG_BIN/pg_ctl" -w -l "$PGDATA/server.log" start || { cat "$PGDATA/server.log" && false; }
           fi
-          printf '/usr/lib/postgresql/${{ inputs.version }}/bin\n' >> "$GITHUB_PATH"
-          printf 'PGPORT=${{ inputs.port }}\nPGUSER=postgres\nPG_CONFIG=/usr/lib/postgresql/${{ inputs.version }}/bin/pg_config' >> "$GITHUB_ENV"
+          printf '%s\n' "$PG_BIN" >> "$GITHUB_PATH"
+          printf 'PGPORT=${{ inputs.port }}\nPGUSER=postgres\nPG_CONFIG=%s/pg_config\nPGDATA=%s\nPGLOGFILE=%s/server.log\n' "$PG_BIN" "$PGDATA" "$PGDATA" >> "$GITHUB_ENV"
           ;;
 
         macOS)
@@ -53,19 +67,20 @@ runs:
           export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
           export HOMEBREW_NO_INSTALL_CLEANUP=1
           export HOMEBREW_NO_INSTALL_UPGRADE=1
+          brew update -q
           brew install -y --quiet "postgresql@${{ inputs.version }}" pgxnclient ${{ inputs.packages }}
           brew unlink --quiet "postgresql@${{ inputs.version }}"
           brew link --quiet --overwrite "postgresql@${{ inputs.version }}"
-          export PGDATA="$RUNNER_TEMP/pgdata${{ inputs.version }}"
           if [ "${{ inputs.start }}" == 'true' ]; then
-            initdb -U postgres ${{ inputs.locale && format('--locale {0}', inputs.locale) }} ${{ inputs.encoding && format('--encoding {0}', inputs.encoding) }}
-            printf 'port = ${{ inputs.port }}\n' >> "$PGDATA/postgresql.conf"
-            pg_ctl start
+            initdb -U postgres -A trust ${{ inputs.locale && format('--locale {0}', inputs.locale) }} ${{ inputs.encoding && format('--encoding {0}', inputs.encoding) }}
+            printf '\n%s\nport = ${{ inputs.port }}\n' "${{ inputs.config }}" >> "$PGDATA/postgresql.conf"
+            pg_ctl -w -l "$PGDATA/server.log" start || { cat "$PGDATA/server.log" && false; }
           fi
-          printf 'PGPORT=${{ inputs.port }}\nPGUSER=postgres\nPG_CONFIG=%s/bin/pg_config\n' "$(brew --prefix)" >> "$GITHUB_ENV"
+          printf 'PGPORT=${{ inputs.port }}\nPGUSER=postgres\nPG_CONFIG=%s/bin/pg_config\nPGDATA=%s\nPGLOGFILE=%s/server.log\n' "$(brew --prefix)" "$PGDATA" "$PGDATA" >> "$GITHUB_ENV"
           ;;
 
         Windows)
+          choco upgrade chocolatey
           choco install sudo ${{ inputs.packages }}
           # Chocolatey downloads the PostgreSQL installer from
           # get.enterprisedb.com, which intermittently responds with HTTP 403
@@ -88,16 +103,15 @@ runs:
           done
           pip install pgxnclient
 
-          PG_DIR="$PROGRAMFILES/PostgreSQL/${{ inputs.version }}"
-          export PGDATA="$RUNNER_TEMP/pgdata${{ inputs.version }}"
+          PG_BIN="$PROGRAMFILES/PostgreSQL/${{ inputs.version }}/bin"
           if [ "${{ inputs.start }}" == 'true' ]; then
-            "$PG_DIR/bin/initdb.exe" -U postgres ${{ inputs.locale && format('--locale {0}', inputs.locale) }} ${{ inputs.encoding && format('--encoding {0}', inputs.encoding) }}
-            printf 'port = ${{ inputs.port }}\n' >> "$PGDATA/postgresql.conf"
-            "$PG_DIR/bin/pg_ctl.exe" start
+            "$PG_BIN/initdb.exe" -U postgres -A trust ${{ inputs.locale && format('--locale {0}', inputs.locale) }} ${{ inputs.encoding && format('--encoding {0}', inputs.encoding) }}
+            printf '\n%s\nport = ${{ inputs.port }}\n' "${{ inputs.config }}" >> "$PGDATA/postgresql.conf"
+            "$PG_BIN/pg_ctl.exe" -w -l "$PGDATA/server.log" start || { cat "$PGDATA/server.log" && false; }
           fi
 
-          printf '%s\n' "$PG_DIR/bin" >> $GITHUB_PATH
-          printf 'PGDATA=\nPGBIN=\nPGPASSWORD=\nPGPORT=${{ inputs.port }}\nPGUSER=postgres\nPG_CONFIG=%s/bin/pg_config.exe\n' "$PG_DIR" >> "$GITHUB_ENV"
+          printf '%s\n' "$PG_BIN" >> $GITHUB_PATH
+          printf 'PGBIN=\nPGPASSWORD=\nPGPORT=${{ inputs.port }}\nPGUSER=postgres\nPG_CONFIG=%s/pg_config.exe\nPGDATA=%s\nPGLOGFILE=%s/server.log\n' "$PG_BIN" "$PGDATA" "$PGDATA" >> "$GITHUB_ENV"
           ;;
 
         *)

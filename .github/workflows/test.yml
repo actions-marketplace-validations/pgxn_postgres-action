@@ -1,87 +1,50 @@
-name: 🧪 Test
+name: ✅ Test
 on:
   push:
 defaults:
   run: { shell: bash }
 jobs:
+  matrix:
+    name: 📋 Generate Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Generate Matrix
+        id: matrix
+        uses: pgxn/matrix-action@v0
+        with:
+          deprecated: true
+          beta: true
+          devel: true
+
   test:
+    name: ${{ matrix.pg.emoji }} ${{ matrix.pg.os }}/${{ matrix.pg.arch }} 🐘 v${{ matrix.pg.version }}
+    needs: matrix
+    runs-on: ${{ matrix.pg.runner }}
     strategy:
       fail-fast: false
       matrix:
-        # https://salsa.debian.org/postgresql/apt.postgresql.org/-/raw/master/pgapt.conf
-        # https://raw.githubusercontent.com/mkevenaar/chocolatey-packages/refs/heads/master/automatic/postgresql/postgresql.json
-        # curl https://formulae.brew.sh/api/formula/postgresql@18.json | jq '.versioned_formulae' (iterate versions, query and filter out disabled)
-        include:
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 19  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 18  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 17  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 16  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 15  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 14  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 13  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 12  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 11  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 10  }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 9.6 }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 9.5 }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 9.4 }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 9.3 }
-          - { img: 🐧, os: Ubuntu, vm: latest,    arch: amd64, pg: 9.2 }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 19  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 18  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 17  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 16  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 15  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 14  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 13  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 12  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 11  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 10  }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 9.6 }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 9.5 }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 9.4 }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 9.3 }
-          - { img: 🐧, os: Ubuntu, vm: 26.04-arm, arch: arm64, pg: 9.2 }
-
-          - { img: 🍎, os: macOS,  vm: latest,    arch: arm64,  pg: 18  }
-          - { img: 🍎, os: macOS,  vm: latest,    arch: arm64,  pg: 17  }
-          - { img: 🍎, os: macOS,  vm: latest,    arch: arm64,  pg: 16  }
-          - { img: 🍎, os: macOS,  vm: latest,    arch: arm64,  pg: 15  }
-          - { img: 🍎, os: macOS,  vm: latest,    arch: arm64,  pg: 14  }
-          - { img: 🍎, os: macOS,  vm: 26-intel,  arch: amd64,  pg: 18  }
-          - { img: 🍎, os: macOS,  vm: 26-intel,  arch: amd64,  pg: 17  }
-          - { img: 🍎, os: macOS,  vm: 26-intel,  arch: amd64,  pg: 16  }
-          - { img: 🍎, os: macOS,  vm: 26-intel,  arch: amd64,  pg: 15  }
-          - { img: 🍎, os: macOS,  vm: 26-intel,  arch: amd64,  pg: 14  }
-
-          - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 18  }
-          - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 17  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 16  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 15  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 14  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 13  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 12  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 11  }
-          # - { img: 🪟, os: Windows,  vm: latest,  arch: amd64,  pg: 10  }
-          - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 18  }
-          - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 17  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 16  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 15  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 14  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 13  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 12  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 11  }
-          # - { img: 🪟, os: Windows,  vm: 11-arm,  arch: arm64,  pg: 10  }
-    name: ${{ matrix.img }} ${{ matrix.arch }} 🐘 ${{ matrix.pg }}
-    runs-on: ${{ matrix.os }}-${{ matrix.vm }}
+        pg: ${{ fromJson(needs.matrix.outputs.matrix) }}
+        exclude:
+          - { pg: { os: Windows, version: 16 } }
+          - { pg: { os: Windows, version: 15 } }
+          - { pg: { os: Windows, version: 14 } }
+          - { pg: { os: Windows, version: 13 } }
+          - { pg: { os: Windows, version: 12 } }
+          - { pg: { os: Windows, version: 11 } }
+          - { pg: { os: Windows, version: 10 } }
+          - { pg: { os: Windows, version: 9.6 } }
+          - { pg: { os: Windows, version: 9.5 } }
+          - { pg: { os: Windows, version: 9.4 } }
+          - { pg: { os: Windows, version: 9.3 } }
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
-      - name: Start Postgres ${{ matrix.pg }}
-        id: pg
+      - name: Start Postgres ${{ matrix.pg.version }}
         uses: ./
         with:
-          version: ${{ matrix.pg }}
+          version: ${{ matrix.pg.version }}
       - name: Build
         working-directory: test/pgxs
         run: make -j $(nproc)
@@ -99,7 +62,7 @@ jobs:
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: regression-diffs-${{ matrix.os }}-${{ matrix.arch }}-pg${{ matrix.pg }}
+          name: regression-diffs-${{ matrix.pg.os }}-${{ matrix.pg.arch }}-pg${{ matrix.pg.version }}
           path: |
             test/pgxs/regression.diffs
             test/pgxs/results
@@ -130,19 +93,33 @@ jobs:
           port: ${{ matrix.opt.port }}
           encoding: ${{ matrix.opt.encoding }}
           locale: ${{ matrix.opt.locale }}
+          owner: postgres
+          config: |
+            timezone = 'Asia/Tokyo'
+            statement_timeout = 5400
       - name: Check stuff
         run: |
           set -e
           psql -c "SELECT regexp_replace(version(), ',.+', '') AS version,
                           (SELECT setting FROM pg_catalog.pg_settings WHERE name = 'port') AS port,
                           current_setting('server_encoding') AS encoding,
+                          current_setting('timezone') AS timezone,
+                          current_setting('statement_timeout') AS statement_timeout,
+                          current_user,
                           (SELECT datcollate FROM pg_database WHERE datname = current_database()) AS locale"
           # Fail if values wrong.
           set -x
           psql -c "SELECT version()" | grep 'PostgreSQL ${{ matrix.pg }}'
           psql -c "SELECT setting FROM pg_catalog.pg_settings WHERE name = 'port'" | grep '${{ matrix.opt.port }}'
           psql -c "SELECT current_setting('server_encoding')" | grep '${{ matrix.opt.encoding }}'
+          psql -c "SELECT current_setting('timezone')" | grep 'Asia/Tokyo'
+          psql -c "SELECT current_setting('statement_timeout')" | grep 5400ms
           psql -c "SELECT datcollate FROM pg_database WHERE datname = current_database()" | grep '${{ matrix.opt.locale }}'
+          psql -c "SELECT current_user" | grep postgres
+          echo "$PG_CONFIG" | grep .
+          echo "$PGDATA" | grep .
+          echo "$PGUSER" | grep postgres
+          echo "$PGPORT" | grep ${{ matrix.opt.port }}
           pgxn --version # Always installed
           hugo version # Added by packages
 
@@ -150,18 +127,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        pg: [18]
         os:
           - { img: 🍎, name: macOS  }
           - { img: 🐧, name: Ubuntu }
           - { img: 🪟, name: Windows  }
-    name: ${{ matrix.os.img }} ${{ matrix.os.name }} no-start
+    name: ${{ matrix.os.img }} ${{ matrix.os.name }} 🐘 v${{ matrix.pg }} no-start
     runs-on: ${{ matrix.os.name }}-latest
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
-      - name: Start Postgres
-        id: pg
+      - name: Install Postgres ${{ matrix.pg }}
         uses: ./
-        with: { version: 18, start: false }
+        with: { version: "${{ matrix.pg }}", start: false }
       - name: Check Not Running
         run: if psql -c 'SELECT version()'; then printf 'Server running but should not\n'; exit 1; fi
+      - name: Start Postgres ${{ matrix.pg }}
+        uses: ./
+        with: { version: "${{ matrix.pg }}" }
+      - name: Check Running
+        run: psql -c "SELECT true"
